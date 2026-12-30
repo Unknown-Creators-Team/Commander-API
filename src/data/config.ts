@@ -191,6 +191,7 @@ export const original = Object.freeze({
             inline: true,
             name: "xp_earned_at_current_level",
         },
+        // world data
         timeOfDay: {
             enabled: true,
             inline: true,
@@ -386,6 +387,16 @@ export const original = Object.freeze({
             inline: false,
             name: "trip_wire_trip",
         },
+        entityItemDrop: {
+            enabled: true,
+            inline: false,
+            name: "drop",
+        },
+        entityItemPickup: {
+            enabled: true,
+            inline: false,
+            name: "pickup",
+        }
     },
     scriptevents: {
         rename: {

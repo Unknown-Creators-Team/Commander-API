@@ -263,3 +263,12 @@ export function flattenObject<T extends string | number | boolean | symbol | und
         return { ...acc, [path]: value };
     }, {});
 }
+
+export function addTagsArray(player: Minecraft.Player, namespace: string, object: any): void {
+    removeTagsStartsWith(player, namespace + ".");
+    const flattened = flattenObject(object);
+    for (const [key, value] of Object.entries(flattened)) {
+        if (value === undefined || value === null) continue;
+        player.addTagWillRemove(`${namespace}.${key}:${value?.toString()}`);
+    }
+}
