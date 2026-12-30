@@ -33,7 +33,7 @@ pnpm install
 
 開発に使用される主なスクリプトは以下の2つです。
 
-- `pnpm run watch`: `src` の変更を検知し、`scripts` へコンパイル結果を保存します。
+- `pnpm run dev`: `src` の変更を検知し、`scripts` へコンパイル結果を保存します。
 - `pnpm run build`: `scripts` をリセットし、コンパイルを行います。
 
 ## 貢献する方法
@@ -76,7 +76,7 @@ git switch canary
    Commander-API では TypeScript を使用しています。
 
 ```bash
-pnpm run watch
+pnpm run dev
 ```
 
 4. (必要であれば) [Minecraft Debugger](https://marketplace.visualstudio.com/items?itemName=mojang-studios.minecraft-debugger) を起動する  

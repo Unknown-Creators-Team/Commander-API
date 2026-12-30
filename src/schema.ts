@@ -6,6 +6,7 @@ import * as v from "valibot";
 // ========================================
 
 const LocationSchema = v.tuple([v.union([v.number(), v.string()]), v.union([v.number(), v.string()]), v.union([v.number(), v.string()])]);
+const VectorSchema = v.tuple([v.number(), v.number(), v.number()]);
 
 // ========================================
 // Form Schemas
@@ -147,7 +148,7 @@ export const ExplosionSchema = v.object({
 
 export const ImpulseSchema = v.object({
     clear_velocity: v.optional(v.boolean()),
-    vector: v.tuple([v.number(), v.number(), v.number()]),
+    vector: VectorSchema,
 });
 
 export const KnockbackSchema = v.object({
@@ -189,15 +190,27 @@ export const SpawnItemSchema = v.object({
     clear_velocity: v.optional(v.boolean()),
 });
 
-export const ShootSchema = v.object({
+const ShootBaseEntries = {
     id: v.string(),
     nameTag: v.optional(v.string()),
     fire: v.optional(v.number()),
     location: LocationSchema,
-    vector: v.tuple([v.number(), v.number(), v.number()]),
+    vector: VectorSchema,
+    facing: LocationSchema,
     speed: v.optional(v.number()),
     dimension: v.optional(v.string()),
-});
+};
+
+export const ShootSchema = v.union([
+    v.object({
+        ...ShootBaseEntries,
+        facing: v.optional(v.never()),
+    }),
+    v.object({
+        ...ShootBaseEntries,
+        vector: v.optional(v.never()),
+    }),
+]);
 
 export const TitleSchema = v.object({
     title: v.string(),
@@ -376,13 +389,7 @@ export const FallbackMacroSchema = v.object({
  */
 export const StrMacroAtSchema = v.strictTuple([v.string(), v.literal("at"), v.number()]);
 export const StrMacroConcatSchema = v.tupleWithRest([v.string(), v.literal("concat")], v.string());
-export const StrMacroStartsWithSchema = v.strictTuple([
-    v.string(),
-    v.literal("starts_with"),
-    v.string(),
-    v.string(),
-    v.optional(v.string()),
-]);
+export const StrMacroStartsWithSchema = v.strictTuple([v.string(), v.literal("starts_with"), v.string(), v.string(), v.optional(v.string())]);
 export const StrMacroEndsWithSchema = v.strictTuple([v.string(), v.literal("ends_with"), v.string(), v.string(), v.optional(v.string())]);
 export const StrMacroIncludesSchema = v.strictTuple([v.string(), v.literal("includes"), v.string(), v.string(), v.optional(v.string())]);
 export const StrMacroIndexOfSchema = v.strictTuple([v.string(), v.literal("index_of"), v.string()]);
@@ -395,8 +402,18 @@ export const StrMacroUpperCaseSchema = v.strictTuple([v.string(), v.literal("upp
 export const StrMacroTrimSchema = v.strictTuple([v.string(), v.literal("trim")]);
 export const StrMacroTrimEndSchema = v.strictTuple([v.string(), v.literal("trim_end")]);
 export const StrMacroTrimStartSchema = v.strictTuple([v.string(), v.literal("trim_start")]);
-export const StrMacroPadStartSchema = v.strictTuple([v.union([v.string(), v.number()]), v.literal("pad_start"), v.number(), v.optional(v.union([v.string(), v.number()]))]);
-export const StrMacroPadEndSchema = v.strictTuple([v.union([v.string(), v.number()]), v.literal("pad_end"), v.number(), v.optional(v.union([v.string(), v.number()]))]);
+export const StrMacroPadStartSchema = v.strictTuple([
+    v.union([v.string(), v.number()]),
+    v.literal("pad_start"),
+    v.number(),
+    v.optional(v.union([v.string(), v.number()])),
+]);
+export const StrMacroPadEndSchema = v.strictTuple([
+    v.union([v.string(), v.number()]),
+    v.literal("pad_end"),
+    v.number(),
+    v.optional(v.union([v.string(), v.number()])),
+]);
 export const StrMacroLengthSchema = v.strictTuple([v.string(), v.literal("length")]);
 
 export const StrMacroSchema = v.object({

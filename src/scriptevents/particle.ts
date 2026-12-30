@@ -1,7 +1,7 @@
-import { Block, Entity, MolangVariableMap, RGBA, Vector3 } from "@minecraft/server";
+import { Block, Entity, MolangVariableMap } from "@minecraft/server";
 import * as v from "valibot";
 import { ParticleRgbaSchema, ParticleSchema, ParticleVector3Schema } from "../schema.js";
-import { parseFormat, parsePos } from "../utils.js";
+import { parseFormat, parsePos3 } from "../utils.js";
 import { Vec3 } from "@bedrock-oss/bedrock-boost";
 
 export default function main(source: Entity | Block | undefined, message: string) {
@@ -9,7 +9,7 @@ export default function main(source: Entity | Block | undefined, message: string
 
     const parsed = parseFormat(message, source);
     const object = v.parse(ParticleSchema, parsed);
-    const location = Vec3.from(object.location?.map((v, i) => parsePos(v.toString(), source, (["x", "y", "z"] as const)[i])) ?? [0, 0, 0]);
+    const location = Vec3.from(parsePos3(object.location ?? [0, 0, 0], source));
     const variables = object.variables || {};
     const molang = new MolangVariableMap();
 

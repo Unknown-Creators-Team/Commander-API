@@ -1,4 +1,4 @@
-import { Block, Entity } from "@minecraft/server";
+import { Block, Entity, EquipmentSlot } from "@minecraft/server";
 import config from "data/config.js";
 import { ItemStackUtils } from "script-box-mc";
 import * as v from "valibot";
@@ -13,7 +13,7 @@ export default function main(source: Entity | Block | undefined, message: string
     object.slot ??= source.selectedSlotIndex;
     object.minimize ??= true;
 
-    const item = source.container?.getItem(object.slot);
+    const item = getItem(source, object.slot);
     if (!item) return;
 
     const json = object.minimize ? ItemStackUtils.minimizeJSON(ItemStackUtils.toJSON(item)) : ItemStackUtils.toJSON(item);
@@ -29,4 +29,17 @@ export default function main(source: Entity | Block | undefined, message: string
         source.addTagWillRemove(text);
         console.log(text);
     }
+}
+
+function getItem(source: Entity, slot: number) {
+    const equip = source.getComponent("equippable");
+    if (slot == -1) {
+        return equip?.getEquipment(EquipmentSlot.Offhand);
+    } else if (slot >= 36 && slot <= 39) {
+        return equip?.getEquipment([EquipmentSlot.Head, EquipmentSlot.Chest, EquipmentSlot.Legs, EquipmentSlot.Feet][slot - 36]);
+    } else if (slot >= 0 && slot <= 35) {
+        return source.container?.getItem(slot);
+    }
+
+    throw new RangeError(`Invalid slot: ${slot}`);
 }

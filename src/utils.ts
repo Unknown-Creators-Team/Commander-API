@@ -33,21 +33,82 @@ export function parseFormat<T extends any>(object: string | undefined, source: M
     return bothParse(Macro.format(source, object as any) ?? "{}") as T;
 }
 
-export const parsePos = (pos: string, player: Minecraft.Entity | Minecraft.Block | undefined, type: "x" | "y" | "z" | "rx" | "ry"): number => {
-    let resultPos = 0;
-    if (pos) {
-        if (pos?.startsWith("~")) {
-            const num = Number(pos.replace(/~/g, ""));
-            if (type.startsWith("r") && player?.isEntity()) resultPos = player.getRotation()[type.replace("r", "") as "x" | "y"] + num;
-            else if (player?.isEntity() || player?.isBlock()) resultPos = player.location[type as keyof Minecraft.Vector2] + num;
-            else resultPos = num;
-        } else resultPos = Number(pos);
-    } else if (type.startsWith("r") && player?.isEntity()) resultPos = player.getRotation()[type.replace("r", "") as "x" | "y"];
-    else if (player?.isEntity() || player?.isBlock()) resultPos = player.location[type as keyof Minecraft.Vector2];
-    else resultPos = 0;
+export const parsePos = (
+    pos: string,
+    source: Minecraft.Entity | Minecraft.Block | undefined,
+    type: keyof Minecraft.Vector3 | "rx" | "ry",
+    localPos?: [string , string, string]
+): number => {
+    if (pos.length <= 0) throw new Error("Position string is empty");
 
-    return resultPos;
+    const offset = (s: string): number => {
+        const n = s.length === 1 ? 0 : Number(s.slice(1));
+        if (Number.isNaN(n)) throw new Error(`Invalid position: ${s}`);
+        return n;
+    };
+
+    // 回転
+    if (type === "rx" || type === "ry") {
+        if (pos.startsWith("^")) throw new Error("Cannot use ^ for rotation");
+        if (pos.startsWith("~")) {
+            if (!source?.isEntity()) throw new Error("~ rotation requires an entity");
+            return source.getRotation()[type === "rx" ? "x" : "y"] + offset(pos);
+        }
+    } else if (pos.startsWith("^")) {
+        // ローカル座標
+        if (!source) throw new Error("^ requires a source");
+        if (!localPos || !localPos.every(s => s.startsWith("^"))) {
+            throw new Error("^ must be used for all of x, y, z");
+        }
+
+        const [left, up, forward] = localPos.map(offset);
+        const rot = source.isEntity() ? source.getRotation() : { x: 0, y: 0 };
+        const pitch = rot.x * Math.PI / 180;
+        const yaw = rot.y * Math.PI / 180;
+        const sy = Math.sin(yaw), cy = Math.cos(yaw);
+        const sp = Math.sin(pitch), cp = Math.cos(pitch);
+
+        const delta = {
+            x: left * cy - up * sy * sp - forward * sy * cp,
+            y: up * cp - forward * sp,
+            z: left * sy + up * cy * sp + forward * cy * cp,
+        };
+        return source.location[type] + delta[type];
+    } else if (pos.startsWith("~")) {
+        // 相対座標
+        if (!source) throw new Error("~ requires a source");
+        // x, y, z のうち一部だけ ^ になっている場合を弾く
+        if (localPos?.some(s => s.startsWith("^"))) throw new Error("Cannot mix ~ and ^");
+        return source.location[type] + offset(pos);
+    }
+
+    // 絶対指定
+    if (localPos?.some(s => s.startsWith("^")) && type !== "rx" && type !== "ry") {
+        throw new Error("Cannot mix ^ with absolute coordinates");
+    }
+    const n = Number(pos);
+    if (Number.isNaN(n)) throw new Error(`Invalid position: ${pos}`);
+    return n;
 };
+
+export function parsePos2(pos: (string | number)[], source: Minecraft.Entity | Minecraft.Block | undefined) {
+    if (pos.length !== 2) throw new RangeError("Position must have exactly 2 elements");
+    const posStr = pos.map((v) => v.toString()) as [string, string];
+    return {
+        x: parsePos(posStr[0], source, "rx"),
+        y: parsePos(posStr[1], source, "ry",),
+    };
+}
+
+export function parsePos3(pos: (string | number)[], source: Minecraft.Entity | Minecraft.Block | undefined) {
+    if (pos.length !== 3) throw new RangeError("Position must have exactly 3 elements");
+    const posStr = pos.map((v) => v.toString()) as [string, string, string];
+    return {
+        x: parsePos(posStr[0], source, "x", posStr),
+        y: parsePos(posStr[1], source, "y", posStr),
+        z: parsePos(posStr[2], source, "z", posStr),
+    };
+}
 
 export function calculate(expression: string): number {
     const operatorPrecedence: { [key: string]: number } = {

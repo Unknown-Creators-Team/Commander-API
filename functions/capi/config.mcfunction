@@ -1,0 +1,1 @@
+scriptevent capi:config

@@ -29,7 +29,7 @@ declare module "@minecraft/server" {
 
     export interface System {
         isCapiExtensionLoaded: boolean;
-        isCapiScreenLoaded: boolean;
+        // isCapiScreenLoaded: boolean;
     }
 }
 
@@ -58,12 +58,12 @@ Object.defineProperties(Minecraft.system, {
         })(),
         configurable: true,
     },
-    isCapiScreenLoaded: {
-        value: (() => {
-            const result = world.getDimension("overworld").runCommand("function capi/73e8fa11-4503-43ed-af27-c009b42aa9fd");
-            if (result.successCount) return true;
-            return false;
-        })(),
-        configurable: true,
-    },
+    // isCapiScreenLoaded: {
+    //     value: (() => {
+    //         const result = world.getDimension("overworld").runCommand("function capi/73e8fa11-4503-43ed-af27-c009b42aa9fd");
+    //         if (result.successCount) return true;
+    //         return false;
+    //     })(),
+    //     configurable: true,
+    // },
 });
