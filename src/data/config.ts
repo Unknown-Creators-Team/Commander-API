@@ -396,6 +396,31 @@ export const original = Object.freeze({
             enabled: true,
             inline: false,
             name: "pickup",
+        },
+        blockContainerClosed: {
+            enabled: true,
+            inline: false,
+            name: "bcc",
+        },
+        blockContainerOpened: {
+            enabled: true,
+            inline: false,
+            name: "bco",
+        },
+        entityContainerClosed: {
+            enabled: true,
+            inline: false,
+            name: "ecc",
+        },
+        entityContainerOpened: {
+            enabled: true,
+            inline: false,
+            name: "eco",
+        },
+        playerSwingStart: {
+            enabled: true,
+            inline: false,
+            name: "swing",
         }
     },
     scriptevents: {
