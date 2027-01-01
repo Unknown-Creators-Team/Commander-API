@@ -1,7 +1,5 @@
-import { Timings } from "@bedrock-oss/bedrock-boost";
 import { GraphicsMode, PlatformType, PlayerPermissionLevel, system, world } from "@minecraft/server";
 import config from "data/config.js";
-import { removeTagsStartsWith } from "utils.js";
 
 system.runInterval(() => {
     for (const player of world.getAllPlayers()) {

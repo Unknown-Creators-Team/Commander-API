@@ -1,6 +1,6 @@
 import { world } from "@minecraft/server";
 import config from "data/config.js";
-import { addTagsArray, flattenObject, removeTagsStartsWith } from "utils.js";
+import { addTagsArray } from "utils.js";
 
 world.afterEvents.itemUse.subscribe((itemUse) => {
     const { source: player, itemStack: item } = itemUse;

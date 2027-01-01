@@ -1,8 +1,6 @@
 import { Difficulty, system, world } from "@minecraft/server";
 import config from "data/config.js";
 import { ScoreboardUtils } from "script-box-mc";
-import { removeTagsStartsWith } from "utils.js";
-import { Vec3 } from "@bedrock-oss/bedrock-boost";
 
 system.runInterval(() => {
     for (const player of world.getAllPlayers()) {

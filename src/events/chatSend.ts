@@ -1,4 +1,4 @@
-import { RawText, world } from "@minecraft/server";
+import { world } from "@minecraft/server";
 import config from "data/config.js";
 import { ScoreboardUtils } from "script-box-mc";
 import { promiseDelay } from "../utils.js";

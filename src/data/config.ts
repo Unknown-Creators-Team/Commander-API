@@ -1,7 +1,7 @@
 import { ScoreboardDatabase } from "lib/DatabaseMC.js";
 
 export const original = Object.freeze({
-    format: 12,
+    format: 13,
     basic: {
         tag: {
             enabled: true,
@@ -382,6 +382,11 @@ export const original = Object.freeze({
             inline: true,
             name: "view.entity",
         },
+        playerFromViewDirection: {
+            enabled: true,
+            inline: true,
+            name: "view.player",
+        },
         tripWireTrip: {
             enabled: true,
             inline: false,
@@ -421,6 +426,21 @@ export const original = Object.freeze({
             enabled: true,
             inline: false,
             name: "swing",
+        },
+        playerButtonInput: {
+            enabled: true,
+            inline: false,
+            name: "input",
+        },
+        playerCursorItemGrab: {
+            enabled: true,
+            inline: false,
+            name: "grab",
+        },
+        playerCursorItemRelease: {
+            enabled: true,
+            inline: false,
+            name: "release",
         }
     },
     scriptevents: {

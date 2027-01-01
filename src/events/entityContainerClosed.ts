@@ -12,7 +12,7 @@ world.afterEvents.entityContainerClosed.subscribe((entityContainerClosed) => {
     ScoreboardUtils.setScore(player, `capi:${config.events.entityContainerClosed.name}_z`, entity.location.z);
 
     player.addTagWillRemove(`capi:${config.events.entityContainerClosed.name}`);
-    if (player.id === entity.id) player.addTagWillRemove(`capi:${config.events.entityContainerClosed.name}_self`);
+    
 
     console.log(`Player ${player.name} closed entity container at (${entity.location.x}, ${entity.location.y}, ${entity.location.z})`);
 });
