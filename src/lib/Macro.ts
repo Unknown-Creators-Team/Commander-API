@@ -19,6 +19,7 @@ import {
     StrMacroAtSchema,
 } from "schema.js";
 import { MutVec3 } from "@bedrock-oss/bedrock-boost";
+import { entityQuerySelector } from "utils/entityQuerySelector";
 
 export namespace Macro {
     export type Source = Entity | Block | undefined;
@@ -146,41 +147,9 @@ export namespace Macro {
     function selector(source: Source, value: string): string {
         const object = ESON.parse(value);
         const result = v.parse(SelectorMacroSchema, object);
-        const selector = result.selector;
-        const options: EntityQueryOptions = {};
-        const dimension = source?.dimension ?? world.getDimension("overworld");
-        if (selector.c) options.closest = selector.c;
-        if (selector.r) options.maxDistance = selector.r;
-        if (selector.rm) options.minDistance = selector.rm;
-        if (selector.x || selector.y || selector.z || selector.r) {
-            options.location = {
-                x: selector.x ?? source?.location.x ?? 0,
-                y: selector.y ?? source?.location.y ?? 0,
-                z: selector.z ?? source?.location.z ?? 0,
-            };
-        }
-        if (selector.dx || selector.dy || selector.dz) {
-            options.volume = {
-                x: selector.dx ?? 1,
-                y: selector.dy ?? 1,
-                z: selector.dz ?? 1,
-            };
-        }
-        if (selector.tag) (options.tags ??= []).push(selector.tag);
-        if (selector.tags) {
-            for (const tag of selector.tags) {
-                if (tag.startsWith("!")) {
-                    (options.excludeTags ??= []).push(tag.slice(1));
-                } else {
-                    (options.tags ??= []).push(tag);
-                }
-            }
-        }
+        const entities = entityQuerySelector(result.selector, source);
 
-        return (options.location ? dimension : world)
-            .getPlayers(options)
-            .map((player) => player.name)
-            .join(", ");
+        return entities.map((entity) => entity.isPlayer() ? entity.name : entity.nameTag || `%${entity.localizationKey}`).join(", ");
     }
 
     function conditional(value: string): string {

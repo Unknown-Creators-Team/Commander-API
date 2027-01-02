@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@bedrock-oss/bedrock-boost": "^2.0.1",
-    "@commander-api/screen": "^0.1.5",
+    "@commander-api/screen": "^0.2.0",
     "bedrock-eson": "^0.1.0",
     "mc-chalk": "^1.0.2",
     "script-box-mc": "^0.1.8",

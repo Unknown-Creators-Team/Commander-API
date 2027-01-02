@@ -1,4 +1,4 @@
-import { Entity } from "@minecraft/server";
+import { Entity, GameMode, type EntityQueryOptions, type EntityQueryPropertyOptions, type EntityQueryScoreOptions } from "@minecraft/server";
 import * as v from "valibot";
 
 // ========================================
@@ -7,6 +7,238 @@ import * as v from "valibot";
 
 const LocationSchema = v.tuple([v.union([v.number(), v.string()]), v.union([v.number(), v.string()]), v.union([v.number(), v.string()])]);
 const VectorSchema = v.tuple([v.number(), v.number(), v.number()]);
+
+// ========================================
+// Entity Selector Schemas
+// ========================================
+
+const SELECTOR_NUMBER = String.raw`-?(\d+(\.\d+)?|\.\d+)`;
+
+const SelectorNumberSchema = v.pipe(
+    v.union([v.number(), v.pipe(v.string(), v.regex(new RegExp(`^${SELECTOR_NUMBER}$`)), v.transform(Number))]),
+    v.finite(),
+);
+const SelectorDistanceSchema = v.pipe(SelectorNumberSchema, v.minValue(0));
+const SelectorLevelSchema = v.pipe(SelectorNumberSchema, v.integer(), v.minValue(0));
+const SelectorCountSchema = v.pipe(
+    SelectorNumberSchema,
+    v.integer(),
+    v.check((count) => count !== 0, "c must not be 0"),
+);
+const SelectorCoordinateSchema = v.pipe(
+    v.union([v.number(), v.string()]),
+    v.transform(String),
+    v.regex(new RegExp(`^([~^](${SELECTOR_NUMBER})?|${SELECTOR_NUMBER})$`), "Invalid coordinate"),
+);
+
+// "tag=a,tag=!b" のように同じ引数を複数指定できる
+const SelectorListSchema = v.pipe(
+    v.union([v.string(), v.array(v.string())]),
+    v.transform((value) => [value].flat()),
+);
+const SelectorNamesSchema = v.pipe(
+    SelectorListSchema,
+    v.check((list) => list.every((item) => item !== "" && item !== "!"), "Value must not be empty"),
+);
+const SelectorSingleNameSchema = v.pipe(
+    SelectorNamesSchema,
+    v.check((list) => list.filter((item) => !item.startsWith("!")).length <= 1, "Only one non-negated value is allowed"),
+);
+
+// "5", "5..10", "5..", "..10", "!5..10"
+const SelectorRangeSchema = v.pipe(
+    v.union([v.number(), v.string()]),
+    v.transform(String),
+    v.regex(/^!?(-?\d+(\.\.(-?\d+)?)?|\.\.-?\d+)$/, "Invalid range"),
+    v.transform((raw) => {
+        const exclude = raw.startsWith("!");
+        const [min, max = min] = (exclude ? raw.slice(1) : raw).split("..");
+        return { min: min ? Number(min) : undefined, max: max ? Number(max) : undefined, exclude };
+    }),
+);
+
+const HasItemSchema = v.pipe(
+    v.strictObject({
+        item: v.pipe(
+            v.string(),
+            v.nonEmpty(),
+            v.transform((item) => (item.includes(":") ? item : `minecraft:${item}`)),
+        ),
+        quantity: v.optional(SelectorRangeSchema, "1.."),
+        location: v.optional(
+            v.picklist([
+                "slot.weapon.mainhand",
+                "slot.weapon.offhand",
+                "slot.armor.head",
+                "slot.armor.chest",
+                "slot.armor.legs",
+                "slot.armor.feet",
+                "slot.armor.body",
+                "slot.hotbar",
+                "slot.inventory",
+                "slot.enderchest",
+            ]),
+        ),
+        slot: v.optional(SelectorRangeSchema),
+    }),
+    v.check((condition) => condition.slot === undefined || condition.location !== undefined, "slot requires location"),
+);
+
+const PropertyValueSchema = v.union([v.string(), v.number(), v.boolean()]);
+const HasPropertySchema = v.record(
+    v.string(),
+    v.pipe(
+        v.union([PropertyValueSchema, v.array(PropertyValueSchema)]),
+        v.transform((value) => [value].flat().map(String)),
+    ),
+);
+
+const GAME_MODES: Record<string, keyof typeof GameMode> = {
+    "0": "Survival",
+    s: "Survival",
+    survival: "Survival",
+    "1": "Creative",
+    c: "Creative",
+    creative: "Creative",
+    "2": "Adventure",
+    a: "Adventure",
+    adventure: "Adventure",
+    "6": "Spectator",
+    spectator: "Spectator",
+};
+
+function splitNegated(list: string[] = []) {
+    return {
+        include: list.filter((item) => !item.startsWith("!")),
+        exclude: list.filter((item) => item.startsWith("!")).map((item) => item.slice(1)),
+    };
+}
+
+function toPropertyOption(key: string, raw: string): EntityQueryPropertyOptions {
+    const exclude = raw.startsWith("!");
+    const body = exclude ? raw.slice(1) : raw;
+    // "property=ns:id" はプロパティの有無だけを調べる
+    if (key === "property") return { propertyId: body, exclude };
+    if (body === "true" || body === "false") return { propertyId: key, value: body === "true", exclude };
+
+    const range = new RegExp(`^(${SELECTOR_NUMBER})?(\\.\\.)?(${SELECTOR_NUMBER})?$`).exec(body);
+    const [min, dots, max] = [range?.[1], range?.[4], range?.[5]];
+    if (min && max && dots) return { propertyId: key, value: { lowerBound: Number(min), upperBound: Number(max) }, exclude };
+    if (min && dots) return { propertyId: key, value: { greaterThanOrEquals: Number(min) }, exclude };
+    if (max && dots) return { propertyId: key, value: { lessThanOrEquals: Number(max) }, exclude };
+    if (min && !max) return { propertyId: key, value: { equals: Number(min) }, exclude };
+    return { propertyId: key, value: body, exclude };
+}
+
+/**
+ * マイクラのセレクタ引数を EntityQueryOptions に変換する。
+ * x, y, z は実行元に依存するため position に、API にない条件は個別のフィールドに出力する。
+ */
+export const EntityQueryOptionsSchema = v.pipe(
+    v.strictObject({
+        x: v.optional(SelectorCoordinateSchema),
+        y: v.optional(SelectorCoordinateSchema),
+        z: v.optional(SelectorCoordinateSchema),
+        r: v.optional(SelectorDistanceSchema),
+        rm: v.optional(SelectorDistanceSchema),
+        dx: v.optional(SelectorNumberSchema),
+        dy: v.optional(SelectorNumberSchema),
+        dz: v.optional(SelectorNumberSchema),
+        c: v.optional(SelectorCountSchema),
+        type: v.optional(SelectorSingleNameSchema),
+        name: v.optional(SelectorSingleNameSchema),
+        family: v.optional(SelectorNamesSchema),
+        namespace: v.optional(SelectorNamesSchema),
+        tag: v.optional(SelectorListSchema),
+        m: v.optional(
+            v.pipe(
+                SelectorSingleNameSchema,
+                v.check((list) => list.every((mode) => Object.keys(GAME_MODES).includes(mode.replace(/^!/, ""))), "Invalid game mode"),
+            ),
+        ),
+        l: v.optional(SelectorLevelSchema),
+        lm: v.optional(SelectorLevelSchema),
+        rx: v.optional(SelectorNumberSchema),
+        rxm: v.optional(SelectorNumberSchema),
+        ry: v.optional(SelectorNumberSchema),
+        rym: v.optional(SelectorNumberSchema),
+        scores: v.optional(v.record(v.string(), SelectorRangeSchema)),
+        hasitem: v.optional(v.union([HasItemSchema, v.array(HasItemSchema)])),
+        has_property: v.optional(v.union([HasPropertySchema, v.array(HasPropertySchema)])),
+    }),
+    v.transform((args) => {
+        const options: EntityQueryOptions = {};
+
+        if (args.r !== undefined) options.maxDistance = args.r;
+        if (args.rm !== undefined) options.minDistance = args.rm;
+        if (args.dx !== undefined || args.dy !== undefined || args.dz !== undefined) {
+            options.volume = { x: args.dx ?? 0, y: args.dy ?? 0, z: args.dz ?? 0 };
+        }
+        if (args.c !== undefined) {
+            if (args.c > 0) options.closest = args.c;
+            else options.farthest = -args.c;
+        }
+
+        const type = splitNegated(args.type);
+        if (type.include.length) options.type = type.include[0];
+        if (type.exclude.length) options.excludeTypes = type.exclude;
+
+        const name = splitNegated(args.name);
+        if (name.include.length) options.name = name.include[0];
+        if (name.exclude.length) options.excludeNames = name.exclude;
+
+        const family = splitNegated(args.family);
+        if (family.include.length) options.families = family.include;
+        if (family.exclude.length) options.excludeFamilies = family.exclude;
+
+        const namespace = splitNegated(args.namespace);
+        if (namespace.include.length) options.namespaces = namespace.include;
+        if (namespace.exclude.length) options.excludeNamespaces = namespace.exclude;
+
+        // "tag=" はタグなし、"tag=!" はタグありを意味する
+        const tag = splitNegated(args.tag);
+        const tags = tag.include.filter(Boolean);
+        const excludeTags = tag.exclude.filter(Boolean);
+        if (tags.length) options.tags = tags;
+        if (excludeTags.length) options.excludeTags = excludeTags;
+
+        const mode = splitNegated(args.m);
+        if (mode.include.length) options.gameMode = GameMode[GAME_MODES[mode.include[0]]];
+        if (mode.exclude.length) options.excludeGameModes = mode.exclude.map((m) => GameMode[GAME_MODES[m]]);
+
+        if (args.l !== undefined) options.maxLevel = args.l;
+        if (args.lm !== undefined) options.minLevel = args.lm;
+        if (args.rx !== undefined) options.maxVerticalRotation = args.rx;
+        if (args.rxm !== undefined) options.minVerticalRotation = args.rxm;
+        if (args.ry !== undefined) options.maxHorizontalRotation = args.ry;
+        if (args.rym !== undefined) options.minHorizontalRotation = args.rym;
+
+        if (args.scores) {
+            options.scoreOptions = Object.entries(args.scores).map(
+                ([objective, { min, max, exclude }]): EntityQueryScoreOptions => ({
+                    objective,
+                    exclude,
+                    ...(min !== undefined && { minScore: min }),
+                    ...(max !== undefined && { maxScore: max }),
+                }),
+            );
+        }
+        if (args.has_property) {
+            options.propertyOptions = [args.has_property]
+                .flat()
+                .flatMap((properties) => Object.entries(properties))
+                .flatMap(([key, values]) => values.map((value) => toPropertyOption(key, value)));
+        }
+
+        return {
+            options,
+            position: { x: args.x, y: args.y, z: args.z },
+            hasItem: args.hasitem ? [args.hasitem].flat() : [],
+            requireNoTags: tag.include.includes(""),
+            requireAnyTag: tag.exclude.includes(""),
+        };
+    }),
+);
 
 // ========================================
 // Form Schemas
@@ -259,7 +491,13 @@ export const ScreenSchema = v.variant("type", [
     }),
     v.object({
         type: v.union([v.literal("tl"), v.literal("t"), v.literal("tr"), v.literal("bl"), v.literal("br")]),
-        index: v.pipe(v.number(), v.minValue(1), v.maxValue(5)),
+        index: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(5))),
+        text: v.optional(v.string()),
+    }),
+    v.object({
+        type: v.literal("bb"),
+        index: v.optional(v.pipe(v.number(), v.minValue(1), v.maxValue(5))),
+        current: v.optional(v.union([v.string(), v.pipe(v.number(), v.minValue(0), v.maxValue(255))])),
         text: v.optional(v.string()),
     }),
     v.object({
@@ -312,19 +550,7 @@ export const CalcMacroSchema = v.object({
 
 // Selector Macro
 export const SelectorMacroSchema = v.object({
-    selector: v.object({
-        c: v.optional(v.number()),
-        r: v.optional(v.number()),
-        rm: v.optional(v.number()),
-        x: v.optional(v.number()),
-        y: v.optional(v.number()),
-        z: v.optional(v.number()),
-        dx: v.optional(v.number()),
-        dy: v.optional(v.number()),
-        dz: v.optional(v.number()),
-        tag: v.optional(v.string()),
-        tags: v.optional(v.array(v.string())),
-    }),
+    selector: v.string(),
 });
 
 // If (Conditional) Macro
@@ -474,6 +700,7 @@ export type GetItem = v.InferOutput<typeof GetItemSchema>;
 export type Call = v.InferOutput<typeof CallSchema>;
 export type Delay = v.InferOutput<typeof DelaySchema>;
 export type Screen = v.InferOutput<typeof ScreenSchema>;
+export type EntitySelectorQuery = v.InferOutput<typeof EntityQueryOptionsSchema>;
 export type TagMacro = v.InferOutput<typeof TagMacroSchema>;
 export type ScoreMacro = v.InferOutput<typeof ScoreMacroSchema>;
 export type VelocityMacro = v.InferOutput<typeof VelocityMacroSchema>;
